@@ -60,12 +60,48 @@ Flight::route('POST /devis', function () {
     $saisie = demande();
     $jour = jourDuFormulaire();
 
-    // Validation R1.
+    // R1 : Validation des dates.
     $erreurs = Validation::validerDates(
         $saisie['arrivee'],
         $saisie['depart'],
         $jour
     );
+
+    // R3 : Validation de la capacité.
+    // Seulement si les dates sont valides.
+    if (empty($erreurs)) {
+
+        $db = Base::ouvrir();
+
+        // Récupération du bungalow sélectionné.
+        $stmt = $db->prepare(
+            'SELECT capacite FROM bungalow WHERE id = :id'
+        );
+
+        $stmt->execute([
+            'id' => $saisie['id_bungalow']
+        ]);
+
+        $bungalow = $stmt->fetch();
+
+        if ($bungalow === false) {
+
+            $erreurs[] = 'Bungalow inexistant.';
+
+        } else {
+
+            $erreursCapacite = Validation::validerCapacite(
+                $saisie['adultes'],
+                $saisie['enfants'],
+                (int) $bungalow['capacite']
+            );
+
+            $erreurs = array_merge(
+                $erreurs,
+                $erreursCapacite
+            );
+        }
+    }
 
     $resultat = [
         'erreurs' => $erreurs,
@@ -75,9 +111,15 @@ Flight::route('POST /devis', function () {
     ];
 
     if (empty($erreurs)) {
+
         $resultat['lignes'][] = [
             'Validation R1',
             'Dates valides'
+        ];
+
+        $resultat['lignes'][] = [
+            'Validation R3',
+            'Capacité respectée'
         ];
     }
 
