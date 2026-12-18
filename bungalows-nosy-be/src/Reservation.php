@@ -363,14 +363,167 @@ final class Reservation
     // A COMPLETER AVEC R13 ET R14
     // ==================================================
 
-    public function annuler(int $id, string $jour): array
-    {
+   public function annuler(int $id, string $jour): array
+{
+    $refus = static function (string $texte): array {
         return [
-            'resultat' => null,
-            'message' => [
-                'type' => 'erreur',
-                'texte' => 'Annulation non enregistrée.',
+            'resultat' => [
+                'erreurs' => [$texte],
+                'lignes' => [],
+                'detail' => [],
+                'reservable' => false
             ],
+            'message' => null
         ];
+    };
+
+    // Vérification de la date simulée.
+    if (Dates::lire($jour) === null) {
+        return $refus("Date d'annulation invalide.");
     }
+
+    // Recherche de la réservation.
+    $sql = "
+        SELECT r.*, b.nom AS nom_bungalow
+        FROM reservation r
+        JOIN bungalow b ON b.id = r.id_bungalow
+        WHERE r.id = :id
+    ";
+
+    $stmt = $this->db->prepare($sql);
+
+    $stmt->execute([
+        'id' => $id
+    ]);
+
+    $reservation = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    // Vérification de l'existence.
+    if ($reservation === false) {
+        return $refus("Réservation inexistante.");
+    }
+
+    // Vérification du statut.
+    if ($reservation['statut'] === 'ANNULEE') {
+        return $refus("Cette réservation est déjà annulée.");
+    }
+
+    // Vérification de la date de départ.
+    if ($jour >= $reservation['depart']) {
+        return $refus(
+            "Impossible d'annuler un séjour terminé."
+        );
+    }
+
+    // Calcul des pénalités R13 et R14.
+    $calcul = Annulation::calculer(
+        (int) $reservation['net'],
+        (int) $reservation['verse'],
+        $reservation['arrivee'],
+        $jour
+    );
+
+    // Annulation logique de la réservation.
+    $sql = "
+        UPDATE reservation
+        SET statut = 'ANNULEE',
+            penalite = :penalite,
+            remboursement = :remboursement,
+            annulee_le = :annulee_le
+        WHERE id = :id
+          AND statut = 'CONFIRMEE'
+    ";
+
+    $stmt = $this->db->prepare($sql);
+
+    $stmt->execute([
+        'penalite' => $calcul['penalite'],
+        'remboursement' => $calcul['remboursement'],
+        'annulee_le' => $jour,
+        'id' => $id
+    ]);
+
+    if ($stmt->rowCount() !== 1) {
+        return $refus(
+            "La réservation ne peut plus être annulée."
+        );
+    }
+
+    // Construction du résultat pour la vue.
+    $resultat = [
+        'erreurs' => [],
+        'detail' => [],
+        'reservable' => false,
+        'lignes' => [
+            [
+                'Réservation',
+                '#' . $reservation['id']
+            ],
+            [
+                'Client',
+                $reservation['nom_client']
+            ],
+            [
+                'Bungalow',
+                $reservation['nom_bungalow']
+            ],
+            [
+                'Arrivée',
+                $reservation['arrivee']
+            ],
+            [
+                'Départ',
+                $reservation['depart']
+            ],
+            [
+                "Date d'annulation",
+                $jour
+            ],
+            [
+                "Jours avant l'arrivée",
+                $calcul['jours_avant'] . ' jour(s)'
+            ],
+            [
+                'Haute saison',
+                $calcul['haute_saison'] ? 'Oui' : 'Non'
+            ],
+            [
+                'Montant net',
+                $calcul['net']
+            ],
+            [
+                'Montant versé',
+                $calcul['verse']
+            ],
+            [
+                'Pourcentage de pénalité',
+                $calcul['taux'] . ' %'
+            ],
+            [
+                "Pénalité d'annulation",
+                $calcul['penalite']
+            ],
+            [
+                'Remboursement',
+                $calcul['remboursement']
+            ],
+            [
+                'Reste dû',
+                $calcul['reste_du']
+            ],
+            [
+                'Statut',
+                'ANNULEE'
+            ]
+        ]
+    ];
+
+    return [
+        'resultat' => $resultat,
+        'message' => [
+            'type' => 'succes',
+            'texte' => 'Réservation annulée avec succès.'
+        ]
+    ];
+}
 }
