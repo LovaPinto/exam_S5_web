@@ -16,7 +16,7 @@ final class Reservation
         return $this->db;
     }
 
-    // Niveau 1 : intégration de R1, R2, R3 et R4.
+    // Niveau 1 et niveau 2 : validation et tarification.
     public function devis(array $saisie, string $jour): array
     {
         // R1 : Validation des dates.
@@ -26,9 +26,9 @@ final class Reservation
             $jour
         );
 
-        // Continuer uniquement si les dates sont valides.
         if (empty($erreurs)) {
 
+            // Récupération du bungalow.
             $stmt = $this->db->prepare(
                 'SELECT * FROM bungalow WHERE id = :id'
             );
@@ -66,9 +66,11 @@ final class Reservation
                 )
             );
 
-            // R2 : Contrôle de disponibilité.
+            // R2 et R7 :
+            // uniquement si les validations initiales sont correctes.
             if (empty($erreurs)) {
 
+                // R2 : Disponibilité.
                 $disponible = $this->disponibilite(
                     $saisie['id_bungalow'],
                     $saisie['arrivee'],
@@ -79,6 +81,15 @@ final class Reservation
                     $erreurs[] =
                         'Bungalow indisponible pour cette période.';
                 }
+
+                // R7 : Durée minimale du séjour.
+                $erreurs = array_merge(
+                    $erreurs,
+                    TarificationSejour::validerDureeMinimale(
+                        $saisie['arrivee'],
+                        $saisie['depart']
+                    )
+                );
             }
         }
 
@@ -89,7 +100,15 @@ final class Reservation
             'reservable' => false,
         ];
 
+        // Ne calculer les prix que si la demande est valide.
         if (empty($erreurs)) {
+
+            // R5 et R6 : Calcul de la tarification.
+            $tarification = TarificationSejour::calculer(
+                (int) $bungalow['prix_base'],
+                $saisie['arrivee'],
+                $saisie['depart']
+            );
 
             $resultat['lignes'][] = [
                 'Validation R1',
@@ -110,6 +129,37 @@ final class Reservation
                 'Validation R2',
                 'Bungalow disponible'
             ];
+
+            $resultat['lignes'][] = [
+                'Validation R7',
+                'Durée minimale respectée'
+            ];
+
+           $resultat['lignes'][] = [
+            'Nombre de nuits',
+            $tarification['nombre_nuits'] . ' nuit(s)'
+            ];
+
+            $resultat['lignes'][] = [
+                'Durée minimale',
+                TarificationSejour::dureeMinimale(
+                    $saisie['arrivee'],
+                    $saisie['depart']
+                ) . ' nuit(s)'
+            ];
+
+            $resultat['lignes'][] = [
+                'Sous-total',
+                number_format(
+                    $tarification['sous_total'],
+                    0,
+                    ',',
+                    ' '
+                ) . ' Ar'
+            ];
+
+            // Détail des prix nuit par nuit.
+            $resultat['detail'] = $tarification['detail'];
 
             $resultat['lignes'][] = [
                 'Résultat',
