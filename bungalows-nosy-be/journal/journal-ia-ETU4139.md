@@ -36,15 +36,28 @@ Copiez ce modèle sous le nom `journal-ia-ETU` suivi de **votre** numéro, par e
 | 16 | 15h42  | ChatGPT  | Diagnostiquer l'erreur HTTP 500 | Gardée | Vérification du schéma SQLite et activation temporaire des exceptions Flight | Identification de l'erreur Class Tarification not found | `285b218` |
 | 17 | 15h49 | ChatGPT  | Corriger le namespace de Tarification et intégrer le devis complet | Gardée | Utilisation de \Bungalows\Tarification::calculer() | Test A : total 624 000 Ar, acompte 184 000 Ar | `285b218` |
 | 18 | 15h50 | ChatGPT  | Vérifier le calcul de la remise de longue durée | Gardée | Comparaison des résultats avec les montants attendus | Test B : remise 10 %, net 1 198 800 Ar et acompte 360 000 Ar | `285b218` |
-| 19 | Après 15h50 | ChatGPT  | Compléter NOTES.md et les journaux du niveau 2 | À confirmer | Documentation des contributions, des cas limites, du bogue et des réponses Q3 et Q4 | Relecture des fichiers Markdown | À compléter après commit |
+| 19 | Après 15h50 | ChatGPT  | Compléter NOTES.md et les journaux du niveau 2 | À confirmer | Documentation des contributions, des cas limites, du bogue et des réponses Q3 et Q4 | Relecture des fichiers Markdown |  |
+| 20 | Vers 16h21 | ChatGPT GPT-6.2 | Comprendre les tâches R13 et R14 attribuées à la Personne A | Gardée | Identification des fonctionnalités d'annulation à réaliser | Comparaison avec les exigences du sujet | `8fef5b8` |
+| 21 | Vers 16h21 | ChatGPT GPT-6.2 | Construire la table de décision des annulations | Gardée | Ajout des seuils de pénalité dans NOTES.md | Vérification des paliers des deux saisons | `8fef5b8` |
+| 22 | Vers 16h21 | ChatGPT GPT-6.2 | Implémenter le calcul des pénalités R13 | Gardée | Création de Annulation.php et utilisation de calculs monétaires entiers | Tests R13 à 14, 7 et 5 jours réussis | `fb4ad5e` |
+| 23 | Vers 16h22 | ChatGPT GPT-6.2 | Implémenter les annulations en haute saison R14 | Gardée | Réutilisation de TarificationSejour::coefficientSaison() et doublement des seuils | Tests R14 à 28, 13, 4 et 3 jours réussis | `b34def3` |
+| 24 | Entre 16h22 et 16h26 | ChatGPT GPT-6.2 | Intégrer l'annulation logique dans Reservation.php | Gardée | Vérification du statut, calcul des pénalités et mise à jour SQLite | Annulation de la réservation N° 3 réussie | `cb14b64` |
+| 25 | Entre 16h22 et 16h27 | ChatGPT GPT-6.2 | Créer un script de test automatique pour R13 et R14 | Gardée | Création de tests/test-annulation.php | 7 tests réussis et 0 test échoué | `cb14b64` |
+| 26 | 16h26 | ChatGPT GPT-6.2 | Vérifier les résultats de l'annulation dans le navigateur | Gardée | Comparaison des résultats avec les montants attendus | Pénalité de 136 800 Ar, remboursement de 200 Ar, reste dû de 0 Ar, statut ANNULEE | `cb14b64` |
+| 27 | Après 16h27 | ChatGPT GPT-6.2 | Compléter les fichiers Markdown du niveau 3 | Gardée après relecture | Documentation des règles R13 et R14, des cas limites et des réponses Q5 et Q6 | Vérification des hash et des résultats des tests | À compléter après commit |
 
 ## Bilan personnel (trois à cinq lignes)
 
-1. L'IA a initialement proposé un nombre entier pour afficher le nombre de nuits, ce qui provoquait l'affichage de l'unité Ar. J'ai repéré cette erreur dans le navigateur et corrigé l'affichage.
+1. J'ai identifié et corrigé une erreur d'affichage du nombre de nuits, une double déclaration de méthode et une erreur de namespace PHP avec l'aide de l'IA.
+2. J'ai compris l'importance des calculs monétaires entiers, des dates simulées et du choix de la remise la plus avantageuse.
+3. Je peux expliquer le calcul des pénalités d'annulation, le doublement des seuils en haute saison et le calcul du remboursement et du reste dû.
+4. J'ai vérifié les propositions de l'IA à l'aide de tests automatiques et de tests dans le navigateur.
+5. J'ai compris l'intérêt de la suppression logique pour conserver l'historique des réservations annulées.
 
-2. Grâce à l'IA, j'ai compris la différence entre une erreur de syntaxe PHP, une erreur d'exécution et une erreur de namespace, ainsi que l'importance des calculs monétaires avec des entiers.
+## Déclaration
 
-3. Je peux expliquer la règle R10 : les remises ne se cumulent pas. La remise la plus avantageuse est retenue et, en cas d'égalité, la remise de longue durée est prioritaire.
+- [ ] Ce journal est complet : tous les usages de l'IA qui ont influencé mon travail y figurent.
+- [ ] Je peux expliquer l'ensemble du code livré.
 
 ## Déclaration
 

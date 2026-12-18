@@ -29,6 +29,11 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 | 10 | 18/12 15h38  | 2 | Correction des règles R8 à R12 | `285b218` | Vérification de la syntaxe PHP et comparaison avec les règles métier | Calculs entiers, requête SQL de fidélité, choix de la remise et utilisation de la date simulée |
 | 11 | 18/12 15h49 | 2 | Correction de l'erreur HTTP 500 et intégration du devis complet | `285b218` | Test A réussi : total 624 000 Ar et acompte 184 000 Ar | Suppression du doublon disponibilite() et correction du namespace Tarification |
 | 12 | 18/12 15h50 | 2 | Vérification de la remise de longue durée | `285b218` | Test B réussi : remise de 10 %, net de 1 198 800 Ar et acompte de 360 000 Ar | Résultats conformes au jeu d'essai du professeur |
+| 13 | 18/12 16h21 | 3 | Construction de la table de décision des annulations | `8fef5b8` | Vérification des quatre paliers pour les deux saisons | Table de décision complétée avant le développement |
+| 14 | 18/12 16h21 | 3 | Implémentation du calcul des pénalités R13 | `fb4ad5e` | Tests à 14, 7 et 5 jours réussis | Calcul de la pénalité, du remboursement et du reste dû avec des entiers |
+| 15 | 18/12 16h22 | 3 | Gestion des annulations en haute saison R14 | `b34def3` | Tests à 28, 13, 4 et 3 jours réussis | Doublement des seuils selon la saison de la nuit d'arrivée |
+| 16 | 18/12 16h26 | 3 | Intégration et test de l'annulation dans le navigateur | `cb14b64` | Réservation N° 3 : pénalité de 136 800 Ar, remboursement de 200 Ar et reste dû de 0 Ar | Annulation logique avec statut ANNULEE |
+| 17 | 18/12 16h27 et après | 3 | Vérification automatique des règles R13 et R14 | `cb14b64` | 7 tests réussis et 0 test échoué | Résultats conformes aux jeux d'essai du professeur |
 
 ## Relectures croisées
 

@@ -9,7 +9,7 @@
 |---|---|---|
 | 1 | R1 : Validation des dates, R3 : Capacité, R4 : Durée et adultes | R2 : Disponibilité |
 | 2 | R5 : Tarification selon les saisons, R6 : Majoration du week-end, R7 : Durée minimale du séjour, relecture, correction et intégration des règles R8 à R12 | R8 : Remise de longue durée, R9 : Remise de fidélité, R10 : Non-cumul des remises, R11 : Taxe de séjour, R12 : Acompte |
-| 3 | | |
+| 3 | R13 : Calcul des pénalités, remboursement et reste dû, R14 : Annulation en haute saison, intégration de l'annulation logique et tests | R9 : Vérification des séjours terminés, R15 : Réservation sécurisée et script concurrence.php |
 
 ## Architecture choisie
 
@@ -25,6 +25,18 @@
 Les calculs monétaires sont réalisés avec des entiers afin d'éviter les erreurs d'arrondi liées aux nombres flottants.
 
 La date du jour simulée est utilisée pour le calcul de la fidélité et de l'acompte.
+
+
+
+- `src/Annulation.php` : calcul du nombre de jours avant l'arrivée, détermination du taux de pénalité (R13), gestion des seuils de haute saison (R14), calcul du remboursement et du reste dû.
+- `src/Reservation.php` : intégration de l'annulation logique, vérification des conditions d'annulation et mise à jour du statut de la réservation dans SQLite.
+- `tests/test-annulation.php` : vérification automatique des sept jeux d'essai des règles R13 et R14.
+
+L'annulation utilise la date du jour simulée et non la date réelle du système.
+
+La réservation annulée reste enregistrée dans la base de données avec le statut ANNULEE, sa pénalité, son remboursement et sa date d'annulation.
+
+Les montants financiers sont calculés avec des entiers.
 
 ## Cas limites repérés (au moins 5)
 
@@ -80,6 +92,27 @@ La date du jour simulée est utilisée pour le calcul de la fidélité et de l'a
 | 48 | R12 | Arrivée dans moins de 7 jours | Paiement intégral du net | À vérifier avec le test G |
 | 49 | R12 | Arrivée dans exactement 7 jours | Acompte de 30 % arrondi au millier supérieur | À vérifier |
 | 50 | R12 | Acompte arrondi supérieur au net | Acompte plafonné au net | À vérifier |
+| 51 | R13 | Annulation 14 jours avant l'arrivée hors haute saison | Pénalité de 0 %, remboursement de 137 000 Ar | Test automatique réussi |
+| 52 | R13 | Annulation 7 jours avant l'arrivée | Pénalité de 30 %, soit 136 800 Ar | Test automatique et formulaire réussis |
+| 53 | R13 | Annulation 5 jours avant l'arrivée | Pénalité de 70 %, soit 319 200 Ar | Test automatique réussi |
+| 54 | R13 | Annulation 1 jour avant l'arrivée | Pénalité de 100 % | À vérifier |
+| 55 | R13 | Annulation le jour de l'arrivée | Pénalité de 100 % | À vérifier |
+| 56 | R13 | Montant versé supérieur à la pénalité | Remboursement de la différence | Test réussi : 200 Ar |
+| 57 | R13 | Montant versé inférieur à la pénalité | Calcul du reste dû | Test réussi : 182 200 Ar |
+| 58 | R13 | Pénalité égale à zéro | Remboursement intégral du montant versé | Test automatique réussi |
+| 59 | R14 | Annulation 28 jours avant une arrivée en haute saison | Pénalité de 0 % | Test automatique réussi |
+| 60 | R14 | Annulation 13 jours avant une arrivée en haute saison | Pénalité de 70 %, soit 1 020 600 Ar | Test automatique réussi |
+| 61 | R14 | Annulation 4 jours avant une arrivée en haute saison | Pénalité de 70 % | Test automatique réussi |
+| 62 | R14 | Annulation 3 jours avant une arrivée en haute saison | Pénalité de 100 %, soit 1 458 000 Ar | Test automatique réussi |
+| 63 | R14 | Arrivée le 14 juillet | Application des seuils hors haute saison | À vérifier |
+| 64 | R14 | Arrivée le 15 juillet | Application des seuils de haute saison | À vérifier |
+| 65 | R13 | Réservation inexistante | Annulation refusée | À vérifier |
+| 66 | R13 | Réservation déjà annulée | Annulation refusée | À vérifier |
+| 67 | R13 | Annulation à la date du départ | Annulation refusée | À vérifier |
+| 68 | R13 | Annulation après la date du départ | Annulation refusée | À vérifier |
+| 69 | R13 | Annulation d'une réservation confirmée | Statut ANNULEE sans suppression physique | Test formulaire réussi le 18/12/2026 à 16h26 |
+| 70 | R2, R13 | Nouvelle demande après annulation | Bungalow disponible si aucun autre conflit | À vérifier |
+| 71 | R13 | Pénalité comportant une fraction de 0,5 Ar | Arrondi à l'ariary supérieur | À vérifier |
 
 ## Table de décision de l'annulation
 
@@ -154,6 +187,48 @@ Les enfants sont exonérés.
 La taxe de séjour n'est jamais remisée et elle
 est payée sur place.
 
+### Question 5
+
+Une arrivée le 14 juillet correspond à la saison moyenne,
+tandis qu'une arrivée le 15 juillet correspond à la haute saison.
+
+Pour une annulation effectuée 13 jours avant l'arrivée :
+
+- Le 14 juillet, les seuils hors haute saison s'appliquent.
+  Une annulation entre 7 et 13 jours entraîne une pénalité de 30 %.
+
+- Le 15 juillet, les seuils de haute saison s'appliquent.
+  Une annulation entre 4 et 13 jours entraîne une pénalité de 70 %.
+
+La différence s'explique par la règle R14, qui double les
+seuils de jours lorsque la nuit d'arrivée est en haute saison.
+
+La gérante applique des conditions plus strictes en haute
+saison, car il peut être difficile de relouer rapidement
+le bungalow après une annulation.
+
+### Question 6
+
+Supprimer une réservation avec DELETE serait une erreur,
+car cela ferait disparaître définitivement son historique.
+
+La gérante perdrait notamment :
+
+- Les informations du client et les dates de son séjour.
+- Les montants financiers de la réservation, notamment le
+  net et la somme déjà versée.
+
+La suppression logique permet de conserver la réservation
+avec le statut ANNULEE, ainsi que la pénalité, le remboursement
+et la date d'annulation.
+
+Elle permet également de libérer le bungalow sans perdre
+les informations nécessaires au suivi administratif et financier.
+
+Une réservation annulée ne doit plus bloquer la disponibilité
+du bungalow et ne doit pas être comptabilisée dans les
+séjours terminés du programme de fidélité.
+
 ## Bogue le plus instructif
 
 - Date : 18/12/2026, entre 15h38 et 15h49.
@@ -170,3 +245,15 @@ est payée sur place.
 | Pénalité de 30 % | 7 à 13 jours | 14 à 27 jours |
 | Pénalité de 70 % | 2 à 6 jours | 4 à 13 jours |
 | Pénalité de 100 % | 1 jour ou moins | 3 jours ou moins |
+
+Seule la nuit d'arrivée détermine la saison applicable.
+
+Une annulation après l'arrivée et avant le départ entraîne une pénalité de 100 %.
+
+Une annulation à la date du départ ou après cette date est refusée.
+
+Pénalité = intdiv(net × taux + 50, 100).
+
+Remboursement = max(0, versé - pénalité).
+
+Reste dû = max(0, pénalité - versé).
