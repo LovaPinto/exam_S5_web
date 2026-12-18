@@ -13,7 +13,7 @@ final class Base
     /** Base de l'application (fichier data/bungalows.sqlite), créée avec les données de démonstration au premier appel. */
     public static function ouvrir(): PDO
     {
-        $chemin = self::RACINE . '/data/bungalows.sqlite';
+        $chemin = self::RACINE . '/data/data.sqlite';
         $nouvelle = !file_exists($chemin);
         $db = self::connexion('sqlite:' . $chemin);
         if ($nouvelle) {
