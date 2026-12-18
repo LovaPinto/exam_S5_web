@@ -19,7 +19,15 @@ Classes créées dans `src/` et rôle de chacune (une ligne par classe).
 
 | N° | Exigence | Cas limite | Décision prise | Comment vérifié |
 |---|---|---|---|---|
-| 1 | | | | |
+| 1 | R1 | Arrivée égale à la date du jour | Acceptée | Test formulaire |
+| 2 | R1 | Arrivée dans le passé | Refusée | Test formulaire |
+| 3 | R1 | Arrivée et départ identiques | Refusé | Test formulaire |
+| 4 | R1 | Départ avant l'arrivée | Refusé | Test formulaire |
+| 5 | R1 | Date inexistante : 30 février | Refusée | Requête curl |
+| 6 | R1 | Format de date incorrect | Refusé | Requête curl |
+| 7 | R3 | Ylang : 2 adultes et 1 enfant (3 places sur 2) | Refusée | Test formulaire |
+| 8 | R3 | Vanille : 2 adultes et 4 enfants (4 places sur 4) | Acceptée | Test formulaire |
+| 9 | R3 | Vanille : 2 adultes et 5 enfants (5 places sur 4) | Refusée | Test formulaire |
 
 ## Table de décision de l'annulation
 
