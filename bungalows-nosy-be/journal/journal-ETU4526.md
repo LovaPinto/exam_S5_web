@@ -1,8 +1,8 @@
 # Journal de bord individuel
 
-**Nom et prénom :** NOM Prénom
-**Numéro étudiant :** ETU0000
-**Binôme avec :** NOM Prénom (ETU0000)
+**Nom et prénom :** LOVASOA Alexis Etienne
+**Numéro étudiant :** ETU004526
+**Binôme avec :** RAKOTOARIMANANA Safidiniaina Tsiky Fitiavana (ETU004139)
 
 ## Mode d'emploi
 
