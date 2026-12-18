@@ -5,7 +5,7 @@ namespace Bungalows;
 
 use PDO;
 
-final class ReservationService
+final class Reservation
 {
     public function __construct(private PDO $db)
     {
@@ -16,50 +16,190 @@ final class ReservationService
         return $this->db;
     }
 
+    // Niveau 1 : intégration de R1, R2, R3 et R4.
     public function devis(array $saisie, string $jour): array
     {
-        return [
-            'erreurs' => [],
+        // R1 : Validation des dates.
+        $erreurs = Validation::validerDates(
+            $saisie['arrivee'],
+            $saisie['depart'],
+            $jour
+        );
+
+        // Continuer uniquement si les dates sont valides.
+        if (empty($erreurs)) {
+
+            $stmt = $this->db->prepare(
+                'SELECT * FROM bungalow WHERE id = :id'
+            );
+
+            $stmt->execute([
+                'id' => $saisie['id_bungalow']
+            ]);
+
+            $bungalow = $stmt->fetch();
+
+            // R3 : Contrôle de capacité.
+            if ($bungalow === false) {
+
+                $erreurs[] = 'Bungalow inexistant.';
+
+            } else {
+
+                $erreurs = array_merge(
+                    $erreurs,
+                    Validation::validerCapacite(
+                        $saisie['adultes'],
+                        $saisie['enfants'],
+                        (int) $bungalow['capacite']
+                    )
+                );
+            }
+
+            // R4 : Contrôle de durée et des adultes.
+            $erreurs = array_merge(
+                $erreurs,
+                Validation::validerDureeAdultes(
+                    $saisie['arrivee'],
+                    $saisie['depart'],
+                    $saisie['adultes']
+                )
+            );
+
+            // R2 : Contrôle de disponibilité.
+            if (empty($erreurs)) {
+
+                $disponible = $this->disponibilite(
+                    $saisie['id_bungalow'],
+                    $saisie['arrivee'],
+                    $saisie['depart']
+                );
+
+                if (!$disponible) {
+                    $erreurs[] =
+                        'Bungalow indisponible pour cette période.';
+                }
+            }
+        }
+
+        $resultat = [
+            'erreurs' => $erreurs,
             'lignes' => [],
             'detail' => [],
             'reservable' => false,
         ];
+
+        if (empty($erreurs)) {
+
+            $resultat['lignes'][] = [
+                'Validation R1',
+                'Dates valides'
+            ];
+
+            $resultat['lignes'][] = [
+                'Validation R3',
+                'Capacité respectée'
+            ];
+
+            $resultat['lignes'][] = [
+                'Validation R4',
+                'Durée et adultes valides'
+            ];
+
+            $resultat['lignes'][] = [
+                'Validation R2',
+                'Bungalow disponible'
+            ];
+
+            $resultat['lignes'][] = [
+                'Résultat',
+                'Demande acceptable'
+            ];
+        }
+
+        return $resultat;
     }
 
-    public function reserver(array $saisie, string $jour): array
+    // R2 : Vérification de disponibilité.
+    public function disponibilite(
+        int $id_bungalow,
+        string $arrivee,
+        string $depart,
+        ?int $idReservationIgnoree = null
+    ): bool
+    {
+        $sql = "
+            SELECT
+                (
+                    SELECT COUNT(*)
+                    FROM reservation
+                    WHERE id_bungalow = :id_bungalow
+                    AND statut = 'CONFIRMEE'
+                    AND arrivee < :depart
+                    AND depart > :arrivee
+                    AND (
+                        :id_ignore IS NULL
+                        OR id <> :id_ignore
+                    )
+                )
+                +
+                (
+                    SELECT COUNT(*)
+                    FROM fermeture
+                    WHERE id_bungalow = :id_bungalow
+                    AND debut < :depart
+                    AND fin > :arrivee
+                )
+        ";
+
+        $stmt = $this->db->prepare($sql);
+
+        $stmt->bindValue(
+            ':id_bungalow',
+            $id_bungalow,
+            PDO::PARAM_INT
+        );
+
+        $stmt->bindValue(':arrivee', $arrivee);
+        $stmt->bindValue(':depart', $depart);
+
+        $stmt->bindValue(
+            ':id_ignore',
+            $idReservationIgnoree,
+            $idReservationIgnoree === null
+                ? PDO::PARAM_NULL
+                : PDO::PARAM_INT
+        );
+
+        $stmt->execute();
+
+        return (int) $stmt->fetchColumn() === 0;
+    }
+
+    // Réservation : à compléter au niveau 3.
+    public function reserver(
+        array $saisie,
+        string $jour
+    ): array
     {
         return [
             'resultat' => null,
             'message' => [
                 'type' => 'erreur',
-                'texte' => 'Réservation non enregistrée : à compléter dans ReservationService::reserver().',
+                'texte' => 'Réservation non enregistrée.',
             ],
         ];
     }
 
+    // Annulation : à compléter au niveau 3.
     public function annuler(int $id, string $jour): array
     {
         return [
             'resultat' => null,
             'message' => [
                 'type' => 'erreur',
-                'texte' => 'Annulation non enregistrée : à compléter dans ReservationService::annuler().',
+                'texte' => 'Annulation non enregistrée.',
             ],
         ];
     }
-    //disponibiliter de reservation
-    public function disponibilite(int $id_bungalow, string $arrivee, string $depart , string $status = 'CONFIRMEE'): bool
-    {
-        $sql = 'SELECT COUNT(*) FROM reservation WHERE id_bungalow = :id_bungalow AND
-         NOT (depart <= :arrivee OR arrivee >= :depart) AND statut = :status';
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([
-            ':id_bungalow' => $id_bungalow,
-            ':arrivee' => $arrivee,
-            ':depart' => $depart,
-            ':status' => $status,
-        ]);
-        return (int) $stmt->fetchColumn() === 0;
-    }
-
 }

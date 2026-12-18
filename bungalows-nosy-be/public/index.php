@@ -1,28 +1,32 @@
 <?php
 declare(strict_types=1);
 
-// Lancer : php -S localhost:8000 -t public   (depuis le dossier du projet)
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
 use Bungalows\Controller\ReservationController;
-use Bungalows\Validation;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
 /**
- * Affiche la page. Variables transmises à la vue (toutes facultatives) :
- *   saisie    : tableau des champs du formulaire, pour les réafficher
- *   resultat  : ['erreurs' => [textes], 'lignes' => [[libellé, valeur], ...],
- *                'detail' => [[nuit, prix], ...], 'reservable' => true|false]
- *   message   : ['type' => 'ok' | 'erreur', 'texte' => '...']
+ * Affichage de la page d'accueil.
  */
 function page(array $extra = []): void
 {
     $db = Base::ouvrir();
+
     Flight::render('accueil', $extra + [
-        'bungalows' => $db->query('SELECT * FROM bungalow ORDER BY id')->fetchAll(),
-        'reservations' => $db->query('SELECT r.*, b.nom AS bungalow FROM reservation r JOIN bungalow b ON b.id = r.id_bungalow ORDER BY r.arrivee, r.id')->fetchAll(),
+        'bungalows' => $db->query(
+            'SELECT * FROM bungalow ORDER BY id'
+        )->fetchAll(),
+
+        'reservations' => $db->query(
+            'SELECT r.*, b.nom AS bungalow
+             FROM reservation r
+             JOIN bungalow b ON b.id = r.id_bungalow
+             ORDER BY r.arrivee, r.id'
+        )->fetchAll(),
+
         'jour' => jourDuFormulaire(),
         'saisie' => [],
         'resultat' => null,
@@ -30,10 +34,13 @@ function page(array $extra = []): void
     ]);
 }
 
-/** Lit les champs du formulaire de demande de séjour. */
+/**
+ * Récupération des données du formulaire.
+ */
 function demande(): array
 {
     $d = Flight::request()->data;
+
     return [
         'id_bungalow' => (int) $d->id_bungalow,
         'nom_client' => trim((string) $d->nom_client),
@@ -45,19 +52,53 @@ function demande(): array
     ];
 }
 
-/** Date du jour du formulaire (simulation). Par défaut : la vraie date du jour. */
+/**
+ * Date du jour utilisée pour la simulation.
+ */
 function jourDuFormulaire(): string
 {
-    $jour = (string) (Flight::request()->data->jour ?: Flight::request()->query->jour);
+    $jour = (string) (
+        Flight::request()->data->jour
+        ?: Flight::request()->query->jour
+    );
+
     return $jour !== '' ? $jour : date('Y-m-d');
 }
 
+// Page d'accueil.
 Flight::route('GET /', fn () => page());
 
-Flight::route('POST /devis', fn () => page((new ReservationController(demande(), jourDuFormulaire()))->devis()));
+// Niveau 1 : validation et disponibilité.
+Flight::route('POST /devis', function () {
 
-Flight::route('POST /reserver', fn () => page((new ReservationController(demande(), jourDuFormulaire()))->reserver()));
+    $controller = new ReservationController(
+        demande(),
+        jourDuFormulaire()
+    );
 
-Flight::route('POST /annuler/@id', fn ($id) => page((new ReservationController(demande(), jourDuFormulaire()))->annuler((int) $id)));
+    page($controller->devis());
+});
+
+// Réservation : niveau 3.
+Flight::route('POST /reserver', function () {
+
+    $controller = new ReservationController(
+        demande(),
+        jourDuFormulaire()
+    );
+
+    page($controller->reserver());
+});
+
+// Annulation : niveau 3.
+Flight::route('POST /annuler/@id', function ($id) {
+
+    $controller = new ReservationController(
+        demande(),
+        jourDuFormulaire()
+    );
+
+    page($controller->annuler((int) $id));
+});
 
 Flight::start();

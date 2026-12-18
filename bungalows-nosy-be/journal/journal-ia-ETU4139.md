@@ -19,9 +19,10 @@ Copiez ce modèle sous le nom `journal-ia-ETU` suivi de **votre** numéro, par e
 | N° | Heure | Outil et modèle | Demande (résumé en une phrase) | Réponse : gardée, modifiée ou rejetée | Vos modifications | Vérification faite (jeu d'essai, relecture) | Hash du commit |
 |---|---|---|---|---|---|---|---|
 | 0 | *(exemple)* 11h10 | Assistant X, modèle Y | Condition de chevauchement de deux périodes | Modifiée | `<=` remplacé par `<` après le tableau à la main | Tableau de l'énoncé : 4 cas sur 4 | `a1b2c3d` |
-| 1 | | | | | | | |
-| 2 | | | | | | | |
-| 3 | | | | | | | |
+| 1 | 13H15 | ChatGPT | Comprendre et réaliser la validation des dates (R1) | Gardée | Création de Validation.php et intégration dans la route POST /devis | Test des dates valides et invalides | `d189827` |
+| 2 | 13H35 | ChatGPT | Comprendre et réaliser le contrôle de capacité (R3) | Gardée | Ajout de validerCapacite() et récupération de la capacité depuis SQLite | Tests de capacité sur Ylang et Vanille | 'd6442cb' |
+| 3 | 13h47 | ChatGPT | Comprendre et implémenter le contrôle de durée et des adultes R4 | Gardée | Ajout de validerDureeAdultes() et intégration dans POST /devis | Tests de durée, adultes et erreurs simultanées | `3eeffe9` |
+
 
 ## Bilan personnel (trois à cinq lignes)
 
