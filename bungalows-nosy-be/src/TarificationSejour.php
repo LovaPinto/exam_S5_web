@@ -36,16 +36,36 @@ final class TarificationSejour
     }
 
     // R5 : Calculer le prix d'une nuit.
-    public static function prixNuit(
-        int $prixBase,
-        string $date
-    ): int
-    {
-        $saison = self::coefficientSaison($date);
+  // R5 et R6 : Prix d'une nuit.
+public static function prixNuit(
+    int $prixBase,
+    string $date
+): int
+{
+    $saison = self::coefficientSaison($date);
 
-        return intdiv(
-            $prixBase * $saison + 50,
-            100
-        );
+    $weekend = self::coefficientWeekend($date);
+
+    return intdiv(
+        $prixBase * $saison * $weekend + 5000,
+        10000
+    );
+}
+
+    // R6 : Coefficient du week-end.
+public static function coefficientWeekend(string $date): int
+{
+    $jour = (int) (
+        new DateTimeImmutable($date)
+    )->format('N');
+
+    if ($jour === 5 || $jour === 6) {
+        return 120;
     }
+
+    return 100;
+}
+
+
+
 }
