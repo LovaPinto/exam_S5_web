@@ -161,3 +161,12 @@ est payée sur place.
 - Cause : double déclaration de la méthode disponibilite(), puis recherche de la classe Tarification dans le mauvais namespace.
 - Correction : suppression de la méthode en double et utilisation de \Bungalows\Tarification::calculer().
 - Vérification : tests A et B réussis, avec respectivement un total de 624 000 Ar et de 1 226 800 Ar. Commit de correction : `285b218`.
+
+## Table de décision de l'annulation
+
+| Jours avant l'arrivée | Hors haute saison | Haute saison |
+|---|---|---|
+| Pénalité de 0 % | 14 jours ou plus | 28 jours ou plus |
+| Pénalité de 30 % | 7 à 13 jours | 14 à 27 jours |
+| Pénalité de 70 % | 2 à 6 jours | 4 à 13 jours |
+| Pénalité de 100 % | 1 jour ou moins | 3 jours ou moins |
