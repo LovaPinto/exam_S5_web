@@ -9,7 +9,7 @@ use DateTimeImmutable;
 final class Annulation
 {
     /**
-     * Nombre de jours entre l'annulation et l'arrivée.
+     * Nombre de jours avant l'arrivée.
      */
     public static function joursAvant(
         string $arrivee,
@@ -24,19 +24,34 @@ final class Annulation
     }
 
     /**
-     * R13 : taux de pénalité hors haute saison.
+     * R14 : déterminer la saison de la nuit d'arrivée.
      */
-    public static function tauxPenalite(int $jours): int
-    {
-        if ($jours >= 14) {
+    public static function estHauteSaison(
+        string $arrivee
+    ): bool {
+        return TarificationSejour::coefficientSaison(
+            $arrivee
+        ) === 150;
+    }
+
+    /**
+     * R13 et R14 : déterminer le taux de pénalité.
+     */
+    public static function tauxPenalite(
+        int $jours,
+        bool $hauteSaison = false
+    ): int {
+        $coefficient = $hauteSaison ? 2 : 1;
+
+        if ($jours >= 14 * $coefficient) {
             return 0;
         }
 
-        if ($jours >= 7) {
+        if ($jours >= 7 * $coefficient) {
             return 30;
         }
 
-        if ($jours >= 2) {
+        if ($jours >= 2 * $coefficient) {
             return 70;
         }
 
@@ -44,7 +59,7 @@ final class Annulation
     }
 
     /**
-     * R13 : calcul des montants de l'annulation.
+     * Calcul complet de l'annulation.
      */
     public static function calculer(
         int $net,
@@ -54,7 +69,12 @@ final class Annulation
     ): array {
         $jours = self::joursAvant($arrivee, $jour);
 
-        $taux = self::tauxPenalite($jours);
+        $hauteSaison = self::estHauteSaison($arrivee);
+
+        $taux = self::tauxPenalite(
+            $jours,
+            $hauteSaison
+        );
 
         $penalite = intdiv($net * $taux + 50, 100);
 
@@ -64,7 +84,10 @@ final class Annulation
 
         return [
             'jours_avant' => $jours,
+            'haute_saison' => $hauteSaison,
             'taux' => $taux,
+            'net' => $net,
+            'verse' => $verse,
             'penalite' => $penalite,
             'remboursement' => $remboursement,
             'reste_du' => $resteDu
