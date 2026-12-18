@@ -55,7 +55,38 @@ Flight::route('GET /', fn () => page());
 
 // À AJOUTER PAR VOUS (voir tp-etudiant.md) :
 //   POST /devis          calcule et affiche le devis, ou les refus
-Flight::route('POST /devis', fn () => page());
+Flight::route('POST /devis', function () {
+
+    $saisie = demande();
+    $jour = jourDuFormulaire();
+
+    // Validation R1.
+    $erreurs = Validation::validerDates(
+        $saisie['arrivee'],
+        $saisie['depart'],
+        $jour
+    );
+
+    $resultat = [
+        'erreurs' => $erreurs,
+        'lignes' => [],
+        'detail' => [],
+        'reservable' => false
+    ];
+
+    if (empty($erreurs)) {
+        $resultat['lignes'][] = [
+            'Validation R1',
+            'Dates valides'
+        ];
+    }
+
+    page([
+        'saisie' => $saisie,
+        'jour' => $jour,
+        'resultat' => $resultat
+    ]);
+});
 //   POST /reserver       enregistre la réservation
 Flight::route('POST /reserver', fn () => page());
 //   POST /annuler/@id    annule une réservation
