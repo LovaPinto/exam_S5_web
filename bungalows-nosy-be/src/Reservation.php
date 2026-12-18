@@ -4,9 +4,6 @@ declare(strict_types=1);
 namespace Bungalows;
 
 use PDO;
-use Bungalows\Validation;
-use Bungalows\Controller\ReservationController;
-use Tarification;
 
 final class Reservation
 {
@@ -19,7 +16,10 @@ final class Reservation
         return $this->db;
     }
 
-    // Niveau 1 et niveau 2 : validation et tarification.
+    // ==================================================
+    // NIVEAUX 1 ET 2 : VALIDATION ET CALCUL DU DEVIS
+    // ==================================================
+
     public function devis(array $saisie, string $jour): array
     {
         // R1 : Validation des dates.
@@ -29,6 +29,7 @@ final class Reservation
             $jour
         );
 
+        // Continuer uniquement si les dates sont valides.
         if (empty($erreurs)) {
 
             // Récupération du bungalow.
@@ -69,11 +70,11 @@ final class Reservation
                 )
             );
 
-            // R2 et R7 :
-            // uniquement si les validations initiales sont correctes.
+            // R2 et R7.
+            // Continuer si les validations initiales sont correctes.
             if (empty($erreurs)) {
 
-                // R2 : Disponibilité.
+                // R2 : Contrôle de disponibilité.
                 $disponible = $this->disponibilite(
                     $saisie['id_bungalow'],
                     $saisie['arrivee'],
@@ -81,11 +82,12 @@ final class Reservation
                 );
 
                 if (!$disponible) {
+
                     $erreurs[] =
                         'Bungalow indisponible pour cette période.';
                 }
 
-                // R7 : Durée minimale du séjour.
+                // R7 : Contrôle de la durée minimale.
                 $erreurs = array_merge(
                     $erreurs,
                     TarificationSejour::validerDureeMinimale(
@@ -96,6 +98,7 @@ final class Reservation
             }
         }
 
+        // Structure du résultat.
         $resultat = [
             'erreurs' => $erreurs,
             'lignes' => [],
@@ -103,77 +106,175 @@ final class Reservation
             'reservable' => false,
         ];
 
-        // Ne calculer les prix que si la demande est valide.
-        if (empty($erreurs)) {
+        // Aucun calcul financier si la demande est invalide.
+        if (!empty($erreurs)) {
+            return $resultat;
+        }
 
-            // R5 et R6 : Calcul de la tarification.
-            $tarification = TarificationSejour::calculer(
-                (int) $bungalow['prix_base'],
-                $saisie['arrivee'],
-                $saisie['depart']
-            );
+        // ==================================================
+        // R5 ET R6 : CALCUL DU PRIX DES NUITS
+        // ==================================================
 
-            $resultat['lignes'][] = [
-                'Validation R1',
-                'Dates valides'
-            ];
+        $tarification = TarificationSejour::calculer(
+            (int) $bungalow['prix_base'],
+            $saisie['arrivee'],
+            $saisie['depart']
+        );
 
-            $resultat['lignes'][] = [
-                'Validation R3',
-                'Capacité respectée'
-            ];
+        // ==================================================
+        // R8 A R12 : CALCUL FINANCIER
+        // ==================================================
 
-            $resultat['lignes'][] = [
-                'Validation R4',
-                'Durée et adultes valides'
-            ];
+        $finance = \Bungalows\Tarification::calculer(
+            $this->db,
+            $tarification['sous_total'],
+            $tarification['nombre_nuits'],
+            $saisie['adultes'],
+            $saisie['email'],
+            $saisie['arrivee'],
+            $jour,
+            $tarification['haute_saison']
+        );
 
-            $resultat['lignes'][] = [
-                'Validation R2',
-                'Bungalow disponible'
-            ];
+        // ==================================================
+        // AFFICHAGE DES VALIDATIONS
+        // ==================================================
 
-            $resultat['lignes'][] = [
-                'Validation R7',
-                'Durée minimale respectée'
-            ];
+        $resultat['lignes'][] = [
+            'Validation R1',
+            'Dates valides'
+        ];
 
-           $resultat['lignes'][] = [
+        $resultat['lignes'][] = [
+            'Validation R3',
+            'Capacité respectée'
+        ];
+
+        $resultat['lignes'][] = [
+            'Validation R4',
+            'Durée et adultes valides'
+        ];
+
+        $resultat['lignes'][] = [
+            'Validation R2',
+            'Bungalow disponible'
+        ];
+
+        $resultat['lignes'][] = [
+            'Validation R7',
+            'Durée minimale respectée'
+        ];
+
+        // ==================================================
+        // INFORMATIONS DU SEJOUR
+        // ==================================================
+
+        $resultat['lignes'][] = [
             'Nombre de nuits',
             $tarification['nombre_nuits'] . ' nuit(s)'
-            ];
+        ];
 
-            $resultat['lignes'][] = [
-                'Durée minimale',
-                TarificationSejour::dureeMinimale(
-                    $saisie['arrivee'],
-                    $saisie['depart']
-                ) . ' nuit(s)'
-            ];
+        $resultat['lignes'][] = [
+            'Durée minimale',
+            TarificationSejour::dureeMinimale(
+                $saisie['arrivee'],
+                $saisie['depart']
+            ) . ' nuit(s)'
+        ];
 
-            $resultat['lignes'][] = [
-                'Sous-total',
-                number_format(
-                    $tarification['sous_total'],
-                    0,
-                    ',',
-                    ' '
-                ) . ' Ar'
-            ];
+        $resultat['lignes'][] = [
+            'Haute saison',
+            $tarification['haute_saison'] ? 'Oui' : 'Non'
+        ];
 
-            // Détail des prix nuit par nuit.
-            $resultat['detail'] = $tarification['detail'];
+        // R5 et R6 : Sous-total des nuits.
+        $resultat['lignes'][] = [
+            'Sous-total',
+            $tarification['sous_total']
+        ];
 
-            $resultat['lignes'][] = [
-                'Résultat',
-                'Demande acceptable'
-            ];
-        }
+        // ==================================================
+        // R8, R9 ET R10 : REMISES
+        // ==================================================
+
+        $resultat['lignes'][] = [
+            'Séjours terminés',
+            $finance['nombre_sejours'] . ' séjour(s)'
+        ];
+
+        $resultat['lignes'][] = [
+            'Remise de longue durée possible',
+            $finance['taux_duree'] . ' %'
+        ];
+
+        $resultat['lignes'][] = [
+            'Remise de fidélité applicable',
+            $finance['taux_fidelite'] . ' %'
+        ];
+
+        $resultat['lignes'][] = [
+            'Type de remise retenue',
+            $finance['type_remise']
+        ];
+
+        $resultat['lignes'][] = [
+            'Pourcentage de remise',
+            $finance['taux_remise'] . ' %'
+        ];
+
+        $resultat['lignes'][] = [
+            'Montant de la remise',
+            $finance['montant_remise']
+        ];
+
+        // Montant net après remise.
+        $resultat['lignes'][] = [
+            'Net',
+            $finance['net']
+        ];
+
+        // ==================================================
+        // R11 : TAXE DE SEJOUR
+        // ==================================================
+
+        $resultat['lignes'][] = [
+            'Taxe de séjour (sur place)',
+            $finance['taxe']
+        ];
+
+        // Total = Net + Taxe.
+        $resultat['lignes'][] = [
+            'Total',
+            $finance['total']
+        ];
+
+        // ==================================================
+        // R12 : ACOMPTE
+        // ==================================================
+
+        $resultat['lignes'][] = [
+            'Acompte (en ligne)',
+            $finance['acompte']
+        ];
+
+        // Détail du prix de chaque nuit.
+        $resultat['detail'] = $tarification['detail'];
+
+        $resultat['lignes'][] = [
+            'Résultat',
+            'Demande acceptable'
+        ];
+
+        // La réservation effective sera implémentée au niveau 3.
+        $resultat['reservable'] = false;
 
         return $resultat;
     }
 
-    // R2 : Vérification de disponibilité.
+    // ==================================================
+    // R2 : VERIFICATION DE DISPONIBILITE
+    // ==================================================
+
     public function disponibilite(
         int $id_bungalow,
         string $arrivee,
@@ -213,8 +314,17 @@ final class Reservation
             PDO::PARAM_INT
         );
 
-        $stmt->bindValue(':arrivee', $arrivee);
-        $stmt->bindValue(':depart', $depart);
+        $stmt->bindValue(
+            ':arrivee',
+            $arrivee,
+            PDO::PARAM_STR
+        );
+
+        $stmt->bindValue(
+            ':depart',
+            $depart,
+            PDO::PARAM_STR
+        );
 
         $stmt->bindValue(
             ':id_ignore',
@@ -229,7 +339,11 @@ final class Reservation
         return (int) $stmt->fetchColumn() === 0;
     }
 
-    // Réservation : à compléter au niveau 3.
+    // ==================================================
+    // NIVEAU 3 : RESERVATION
+    // A COMPLETER AVEC R15
+    // ==================================================
+
     public function reserver(
         array $saisie,
         string $jour
@@ -244,7 +358,11 @@ final class Reservation
         ];
     }
 
-    // Annulation : à compléter au niveau 3.
+    // ==================================================
+    // NIVEAU 3 : ANNULATION
+    // A COMPLETER AVEC R13 ET R14
+    // ==================================================
+
     public function annuler(int $id, string $jour): array
     {
         return [
@@ -255,133 +373,4 @@ final class Reservation
             ],
         ];
     }
-    //disponibiliter de reservation
-    public function disponibilite(int $id_bungalow, string $arrivee, string $depart , string $status = 'CONFIRMEE'): bool
-    {
-        $sql = 'SELECT COUNT(*) FROM reservation WHERE id_bungalow = :id_bungalow AND
-         NOT (depart <= :arrivee OR arrivee >= :depart) AND statut = :status';
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([
-            ':id_bungalow' => $id_bungalow,
-            ':arrivee' => $arrivee,
-            ':depart' => $depart,
-            ':status' => $status,
-        ]);
-        return (int) $stmt->fetchColumn() === 0;
-    }
-
-    //calculer le nombre de nuits entre deux dates
-    public static function nombreNuits(string $arrivee, string $depart): int
-    {
-    $dateArrivee = new DateTime($arrivee);
-    $dateDepart = new DateTime($depart);
-
-    $difference = $dateArrivee->diff($dateDepart);
-
-    return $difference->days;
-    }
-
-    //taxe de reservation
-    public function taxe(int $adultes,int $enfants,string $date_arive,string $date_depart): float {
-    $taxe_adulte = 5.0;
-    $taxe_enfant = 2.5;
-    $nombreNuits = self::nombreNuits($date_arive,$date_depart);
-
-    return (
-        ($adultes * $taxe_adulte) +
-        ($enfants * $taxe_enfant)
-    ) * $nombreNuits;
-}
-
-    public function calculerRemise(int $nombreNuits,int $totalNuits
-    ): int {
-        if ($nombreNuits < 1 || $totalNuits < 0) {
-            throw new \InvalidArgumentException(
-                "Nombre de nuits ou montant invalide."
-            );
-        }
-
-        if ($nombreNuits >= 14) {
-            $taux = 0.15;
-        } elseif ($nombreNuits >= 7) {
-            $taux = 0.10;
-        } else {
-            $taux = 0;
-        }
-
-        return (int) round($totalNuits * $taux);
-    }
-
-    //remise ne se cumulent pas
-    public function ne_se_cumulent_pas(int $sousTotal,float $taxe,float $remiseLongueDuree): int {
-    if ($sousTotal < 0 || $taxe < 0 || $remiseLongueDuree < 0) {
-        throw new \InvalidArgumentException("Valeur invalide.");
-    }
-    // Choisir le pourcentage le plus élevé.
-    // En cas d'égalité, la longue durée est prioritaire.
-    if ($remiseLongueDuree >= $taxe) {
-        $pourcentage = $remiseLongueDuree;
-    } else {
-        $pourcentage = $taxe;
-    }
-
-    // Calcul et arrondi à l'ariary le plus proche.
-    return (int) round(
-        $sousTotal * $pourcentage / 100,
-        0,
-        PHP_ROUND_HALF_UP
-    );
-}
-
-public function calculerTaxeSejour(
-    int $adultes,
-    int $nombreNuits
-): int {
-
-    if ($adultes < 1 || $nombreNuits < 1) {
-        throw new \InvalidArgumentException(
-            "Le nombre d'adultes et de nuits doit être positif."
-        );
-    }
-
-    $tarifTaxe = 2000;
-
-    // La taxe est limitée aux 7 premières nuits.
-    $nuitsTaxees = min($nombreNuits, 7);
-
-    return $adultes * $tarifTaxe * $nuitsTaxees;
-}
-// calcul acompte
-public function calculerAcompte(
-    int $net,
-    string $dateArrivee
-): int {
-
-    if ($net < 0) {
-        throw new \InvalidArgumentException(
-            "Le montant net ne peut pas être négatif."
-        );
-    }
-
-    $aujourdHui = new \DateTimeImmutable('today');
-    $arrivee = new \DateTimeImmutable($dateArrivee);
-
-    $joursRestants = (int) $aujourdHui->diff($arrivee)->format('%r%a');
-
-    // Si l'arrivée est dans moins de 7 jours,
-    // le net entier est exigé.
-    if ($joursRestants < 7) {
-        return $net;
-    }
-
-    // Calcul de 30 % du net.
-    $acompte = $net * 0.30;
-
-    // Arrondi au millier d'ariary supérieur.
-    $acompte = (int) (ceil($acompte / 1000) * 1000);
-
-    // L'acompte ne doit jamais dépasser le net.
-    return min($acompte, $net);
-}
-
 }
