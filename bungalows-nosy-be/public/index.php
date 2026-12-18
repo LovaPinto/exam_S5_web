@@ -54,7 +54,92 @@ function jourDuFormulaire(): string
 
 Flight::route('GET /', fn () => page());
 
-Flight::route('POST /devis', fn () => page((new ReservationController(demande(), jourDuFormulaire()))->devis()));
+Flight::route('POST /devis', function () {
+
+    $saisie = demande();
+    $jour = jourDuFormulaire();
+
+    // R1 : Validation des dates.
+    $erreurs = Validation::validerDates(
+        $saisie['arrivee'],
+        $saisie['depart'],
+        $jour
+    );
+
+    // Continuer uniquement si les dates sont valides.
+    if (empty($erreurs)) {
+
+        $db = Base::ouvrir();
+
+        $stmt = $db->prepare(
+            'SELECT capacite FROM bungalow WHERE id = :id'
+        );
+
+        $stmt->execute([
+            'id' => $saisie['id_bungalow']
+        ]);
+
+        $bungalow = $stmt->fetch();
+
+        // R3 : Contrôle de capacité.
+        if ($bungalow === false) {
+
+            $erreurs[] = 'Bungalow inexistant.';
+
+        } else {
+
+            $erreurs = array_merge(
+                $erreurs,
+                Validation::validerCapacite(
+                    $saisie['adultes'],
+                    $saisie['enfants'],
+                    (int) $bungalow['capacite']
+                )
+            );
+        }
+
+        // R4 : Contrôle de durée et des adultes.
+        $erreurs = array_merge(
+            $erreurs,
+            Validation::validerDureeAdultes(
+                $saisie['arrivee'],
+                $saisie['depart'],
+                $saisie['adultes']
+            )
+        );
+    }
+
+    $resultat = [
+        'erreurs' => $erreurs,
+        'lignes' => [],
+        'detail' => [],
+        'reservable' => false
+    ];
+
+    if (empty($erreurs)) {
+
+        $resultat['lignes'][] = [
+            'Validation R1',
+            'Dates valides'
+        ];
+
+        $resultat['lignes'][] = [
+            'Validation R3',
+            'Capacité respectée'
+        ];
+
+        $resultat['lignes'][] = [
+            'Validation R4',
+            'Durée et nombre d’adultes valides'
+        ];
+    }
+
+    page([
+        'saisie' => $saisie,
+        'jour' => $jour,
+        'resultat' => $resultat
+    ]);
+});
 
 Flight::route('POST /reserver', fn () => page((new ReservationController(demande(), jourDuFormulaire()))->reserver()));
 
