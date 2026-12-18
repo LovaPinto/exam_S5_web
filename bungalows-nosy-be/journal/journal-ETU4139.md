@@ -20,7 +20,7 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 | 0 | *(exemple)* 18/12 10h50 | 1 | Contrôle de capacité (R3) | `a1b2c3d` | Vanille 2/5 : refus | Oubli de l'arrondi supérieur, corrigé |
 | 1 | 18/12 13H10 | 1 | Validation des dates (R1) | `d189827` | Dates valides, arrivée passée, départ incorrect, date inexistante | Réutilisation de Dates::lire() |
 | 2 | 18/12 13h35 | 1 | Contrôle de capacité (R3) | `d6442cb` | Ylang 2/1 : refus, Vanille 2/4 : accepté, Vanille 2/5 : refus | Arrondi supérieur avec intdiv() |
-| 3 | | | | | | |
+| 3 | 18/12 13h47 | 1 | Contrôle de durée et des adultes (R4) | `3eeffe9 ` | 30 nuits : accepté, 31 nuits : refus, 0 adulte : refus | Réutilisation de Dates::ecartJours() et accumulation des erreurs |
 
 ## Relectures croisées
 

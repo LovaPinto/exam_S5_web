@@ -28,6 +28,12 @@ Classes créées dans `src/` et rôle de chacune (une ligne par classe).
 | 7 | R3 | Ylang : 2 adultes et 1 enfant (3 places sur 2) | Refusée | Test formulaire |
 | 8 | R3 | Vanille : 2 adultes et 4 enfants (4 places sur 4) | Acceptée | Test formulaire |
 | 9 | R3 | Vanille : 2 adultes et 5 enfants (5 places sur 4) | Refusée | Test formulaire |
+| 10 | R4 | Séjour de 30 nuits | Accepté | Test formulaire |
+| 11 | R4 | Séjour de 31 nuits | Refusé | Test formulaire |
+| 12 | R4 | Aucun adulte | Refusé | Test formulaire ou curl |
+| 13 | R3, R4 | Capacité dépassée, 31 nuits et aucun adulte | Refus avec trois erreurs | Test formulaire ou curl |
+
+
 
 ## Table de décision de l'annulation
 
