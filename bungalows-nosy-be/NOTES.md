@@ -19,6 +19,8 @@
 - `Validation.php` : validation des dates (R1), contrôle de capacité (R3), contrôle de durée et des adultes (R4).
 - `Reservation.php` : vérification de disponibilité (R2) et coordination des validations du niveau 1.
 - `Controller/ReservationController.php` : coordination entre les routes Flight PHP et les classes métier.
+- `src/TarificationSejour.php` : calcul du coefficient de saison (R5), majoration du vendredi et du samedi (R6), contrôle de la durée minimale du séjour (R7).
+- `src/Reservation.php` : intégration des règles R5, R6 et R7, calcul du sous-total et affichage du détail nuit par nuit.
 
 
 ## Cas limites repérés (au moins 5)
@@ -44,6 +46,17 @@
 | 17 | R4 | Séjour de 31 nuits | Refusé | Test formulaire |
 | 18 | R4 | Aucun adulte | Refusé | Test formulaire ou curl |
 | 19 | R3, R4 | Capacité dépassée, 31 nuits et aucun adulte | Refus avec trois erreurs | Test formulaire ou curl |
+| 21 | R5 | Vanille en saison basse | 180 000 Ar/nuit | Test formulaire réussi |
+| 22 | R5 | Vanille en saison moyenne | 216 000 Ar/nuit | Test formulaire réussi |
+| 23 | R5 | Vanille en haute saison | 270 000 Ar/nuit hors week-end | À vérifier |
+| 24 | R5 | Passage du 14 au 15 juillet | Passage de 120 % à 150 % | À vérifier |
+| 25 | R6 | Nuit du vendredi ou du samedi | Majoration de 20 % | À vérifier individuellement |
+| 26 | R6 | Vanille du 4 au 7 février 2027 | Sous-total de 612 000 Ar | Test formulaire réussi |
+| 27 | R6 | Vendredi en haute saison | 324 000 Ar | À vérifier |
+| 28 | R7 | Une nuit en saison basse | Accepté | Test formulaire réussi |
+| 29 | R7 | Deux nuits en haute saison | Refus : minimum 3 nuits | À vérifier |
+| 30 | R7 | Trois nuits pendant Noël | Refus : minimum 5 nuits | À vérifier |
+| 31 | R7 | Cinq nuits pendant Noël | Accepté | À vérifier |
 
 
 ## Table de décision de l'annulation
