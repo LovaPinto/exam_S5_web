@@ -24,6 +24,7 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 | 2 | 14:54 | R10 remise ne se cumule pas | 6dbb4e1 | | | |
 | 2 | 15:00 | R11 Taxe de séjour | a3aab47 | | | |
 | 2 | 15:10 | R12 Acompte | c21cd5a | | | |
+| 2 | 15:55 | R15 reservation | 4116037 | | | |
 
 ## Relectures croisées
 

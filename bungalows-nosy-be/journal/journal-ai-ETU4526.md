@@ -19,15 +19,16 @@ Copiez ce modèle sous le nom `journal-ia-ETU` suivi de **votre** numéro, par e
 | N° | Heure | Outil et modèle | Demande (résumé en une phrase) | Réponse : gardée, modifiée ou rejetée | Vos modifications | Vérification faite (jeu d'essai, relecture) | Hash du commit |
 |---|---|---|---|---|---|---|---|
 | 0 | *(exemple)* 11h10 | Assistant X, modèle Y | Condition de chevauchement de deux périodes | Modifiée | `<=` remplacé par `<` après le tableau à la main | Tableau de l'énoncé : 4 cas sur 4 | `a1b2c3d` |
-| 1 | | | | | | | |
+| 1| | chatgpt | demande idee comment procede au un remise| | | | |
+| 2 | 15h38–15h46 | Copilot  | Implémenter une réservation sûre, puis réutiliser les fonctions déjà présentes. | Modifiée après ma demande de réutiliser les fonctions existantes. | `reserver` réutilise les contrôles de disponibilité, les calculs de remise, de taxe et d'acompte; la date simulée est transmise au calcul de l'acompte. | `php -l`; tests en mémoire : réservation, chevauchement, fermeture, remise, acompte simulé et rollback après exception. | `4116037` |
 | 2 | | | | | | | |
 | 3 | | | | | | | |
 
 ## Bilan personnel (trois à cinq lignes)
 
-1. Un cas où l'IA s'est trompée, et comment vous l'avez repéré :
-2. Une chose comprise grâce à elle :
-3. Une règle (R1 à R15) que vous savez maintenant expliquer sans elle :
+1. L'IA n'avait pas d'abord réutilisé les méthodes existantes pour les remises et l'acompte; je l'ai signalé et la méthode a été adaptée.
+2. J'ai compris qu'un calcul dépendant de la date doit recevoir la date simulée du formulaire, et non lire uniquement la date système.
+3. R15 : `BEGIN IMMEDIATE` verrouille avant le contrôle de disponibilité; vérification et insertion restent dans la transaction, qui se termine par `COMMIT` ou `ROLLBACK`.
 
 ## Déclaration
 
