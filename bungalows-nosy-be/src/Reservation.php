@@ -128,4 +128,23 @@ final class ReservationService
     );
 }
 
+public function calculerTaxeSejour(
+    int $adultes,
+    int $nombreNuits
+): int {
+
+    if ($adultes < 1 || $nombreNuits < 1) {
+        throw new \InvalidArgumentException(
+            "Le nombre d'adultes et de nuits doit être positif."
+        );
+    }
+
+    $tarifTaxe = 2000;
+
+    // La taxe est limitée aux 7 premières nuits.
+    $nuitsTaxees = min($nombreNuits, 7);
+
+    return $adultes * $tarifTaxe * $nuitsTaxees;
+}
+
 }
