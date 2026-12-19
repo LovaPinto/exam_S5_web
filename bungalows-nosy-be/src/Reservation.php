@@ -4,6 +4,9 @@ declare(strict_types=1);
 namespace Bungalows;
 
 use PDO;
+use Bungalows\Validation;
+use Bungalows\Controller\ReservationController;
+use Tarification;
 
 final class ReservationService
 {
@@ -61,5 +64,25 @@ final class ReservationService
         ]);
         return (int) $stmt->fetchColumn() === 0;
     }
+    //calculer le nombre de nuits entre deux dates
+    public static function nombreNuits(string $arrivee, string $depart): int
+    {
+    $dateArrivee = new DateTime($arrivee);
+    $dateDepart = new DateTime($depart);
 
+    $difference = $dateArrivee->diff($dateDepart);
+
+    return $difference->days;
+    }
+    //taxe de reservation
+    public function taxe(int $adultes,int $enfants,string $date_arive,string $date_depart): float {
+    $taxe_adulte = 5.0;
+    $taxe_enfant = 2.5;
+    $nombreNuits = self::nombreNuits($date_arive,$date_depart);
+
+    return (
+        ($adultes * $taxe_adulte) +
+        ($enfants * $taxe_enfant)
+    ) * $nombreNuits;
+}
 }
