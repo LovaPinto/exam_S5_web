@@ -174,7 +174,7 @@ final class Reservation
     }
 
     // R2 : Vérification de disponibilité.
-    public function disponibilite(
+    public function disponibilite1(
         int $id_bungalow,
         string $arrivee,
         string $depart,
@@ -229,19 +229,187 @@ final class Reservation
         return (int) $stmt->fetchColumn() === 0;
     }
 
-    // Réservation : à compléter au niveau 3.
+    // R15 : contrôle et enregistrement atomiques de la réservation.
     public function reserver(
         array $saisie,
         string $jour
     ): array
     {
-        return [
-            'resultat' => null,
-            'message' => [
-                'type' => 'erreur',
-                'texte' => 'Réservation non enregistrée.',
-            ],
-        ];
+        $this->db->exec('BEGIN IMMEDIATE');
+        $transactionActive = true;
+
+        try {
+            $devis = $this->devis($saisie, $jour);
+
+            if (
+                empty($devis['erreurs'])
+                && !$this->disponibilite1(
+                    $saisie['id_bungalow'],
+                    $saisie['arrivee'],
+                    $saisie['depart']
+                )
+            ) {
+                $devis['erreurs'][] =
+                    'Bungalow indisponible pour cette période.';
+            }
+
+            if (!empty($devis['erreurs'])) {
+                $this->db->exec('ROLLBACK');
+                $transactionActive = false;
+
+                return [
+                    'resultat' => $devis,
+                    'message' => [
+                        'type' => 'erreur',
+                        'texte' => 'Réservation non enregistrée.',
+                    ],
+                ];
+            }
+
+            $nombreNuits = count($devis['detail']);
+            $sousTotal = array_sum(array_column($devis['detail'], 1));
+            $hauteSaison = TarificationSejour::contientHauteSaison(
+                $saisie['arrivee'],
+                $saisie['depart']
+            );
+
+            $tauxLongueDuree = $nombreNuits >= 14
+                ? 15
+                : ($nombreNuits >= 7 ? 10 : 0);
+            $remiseLongueDuree = $this->calculerRemise(
+                $nombreNuits,
+                $sousTotal
+            );
+
+            $sejoursTermines = 0;
+            $email = trim($saisie['email']);
+
+            if ($email !== '') {
+                $stmt = $this->db->prepare(
+                    "SELECT COUNT(*)
+                     FROM reservation
+                     WHERE LOWER(TRIM(email)) = LOWER(TRIM(:email))
+                       AND statut = 'CONFIRMEE'
+                       AND depart <= :jour"
+                );
+                $stmt->execute([
+                    'email' => $email,
+                    'jour' => $jour,
+                ]);
+                $sejoursTermines = (int) $stmt->fetchColumn();
+            }
+
+            $tauxFidelite = $hauteSaison
+                ? 0
+                : ($sejoursTermines >= 5
+                    ? 8
+                    : ($sejoursTermines >= 2 ? 5 : 0));
+
+            $tauxRemise = $tauxLongueDuree >= $tauxFidelite
+                ? $tauxLongueDuree
+                : $tauxFidelite;
+            $remiseFidelite = intdiv(
+                $sousTotal * $tauxFidelite + 50,
+                100
+            );
+            $remise = $this->ne_se_cumulent_pas(
+                $sousTotal,
+                $remiseFidelite,
+                $remiseLongueDuree
+            );
+            $net = $sousTotal - $remise;
+            $taxe = $this->calculerTaxeSejour(
+                $saisie['adultes'],
+                $nombreNuits
+            );
+            $acompte = $this->calculerAcompte(
+                $net,
+                $saisie['arrivee'],
+                $jour
+            );
+
+            $stmt = $this->db->prepare(
+                "INSERT INTO reservation (
+                    id_bungalow,
+                    nom_client,
+                    email,
+                    arrivee,
+                    depart,
+                    adultes,
+                    enfants,
+                    statut,
+                    net,
+                    taxe,
+                    verse,
+                    cree_le
+                ) VALUES (
+                    :id_bungalow,
+                    :nom_client,
+                    :email,
+                    :arrivee,
+                    :depart,
+                    :adultes,
+                    :enfants,
+                    'CONFIRMEE',
+                    :net,
+                    :taxe,
+                    :verse,
+                    :cree_le
+                )"
+            );
+            $stmt->execute([
+                'id_bungalow' => $saisie['id_bungalow'],
+                'nom_client' => $saisie['nom_client'],
+                'email' => $email,
+                'arrivee' => $saisie['arrivee'],
+                'depart' => $saisie['depart'],
+                'adultes' => $saisie['adultes'],
+                'enfants' => $saisie['enfants'],
+                'net' => $net,
+                'taxe' => $taxe,
+                'verse' => $acompte,
+                'cree_le' => $jour,
+            ]);
+            $idReservation = (int) $this->db->lastInsertId();
+
+            $this->db->exec('COMMIT');
+            $transactionActive = false;
+
+            $devis['lignes'][] = ['Sous-total', $sousTotal];
+            $devis['lignes'][] = [
+                'Remise',
+                $remise . ' Ar (' . $tauxRemise . ' %)',
+            ];
+            $devis['lignes'][] = ['Net', $net];
+            $devis['lignes'][] = ['Taxe de séjour', $taxe];
+            $devis['lignes'][] = ['Total', $net + $taxe];
+            $devis['lignes'][] = ['Acompte versé', $acompte];
+            $devis['reservable'] = false;
+
+            return [
+                'resultat' => $devis,
+                'message' => [
+                    'type' => 'ok',
+                    'texte' => 'Réservation n°' . $idReservation
+                        . ' enregistrée. Acompte versé : '
+                        . number_format($acompte, 0, ',', ' ') . ' Ar.',
+                ],
+            ];
+        } catch (\Throwable $e) {
+            if ($transactionActive) {
+                try {
+                    $this->db->exec('ROLLBACK');
+                } catch (\Throwable $rollbackError) {
+                    throw new \RuntimeException(
+                        'Échec du rollback de la réservation.',
+                        0,
+                        $rollbackError
+                    );
+                }
+            }
+
+            throw $e;
+        }
     }
 
     // Annulation : à compléter au niveau 3.
@@ -312,26 +480,22 @@ final class Reservation
         return (int) round($totalNuits * $taux);
     }
 
-    //remise ne se cumulent pas
-    public function ne_se_cumulent_pas(int $sousTotal,float $taxe,float $remiseLongueDuree): int {
-    if ($sousTotal < 0 || $taxe < 0 || $remiseLongueDuree < 0) {
-        throw new \InvalidArgumentException("Valeur invalide.");
-    }
-    // Choisir le pourcentage le plus élevé.
-    // En cas d'égalité, la longue durée est prioritaire.
-    if ($remiseLongueDuree >= $taxe) {
-        $pourcentage = $remiseLongueDuree;
-    } else {
-        $pourcentage = $taxe;
-    }
+    // Remises non cumulables : choisir le montant le plus élevé.
+    public function ne_se_cumulent_pas(
+        int $sousTotal,
+        int $remiseFidelite,
+        int $remiseLongueDuree
+    ): int {
+        if (
+            $sousTotal < 0
+            || $remiseFidelite < 0
+            || $remiseLongueDuree < 0
+        ) {
+            throw new \InvalidArgumentException('Valeur invalide.');
+        }
 
-    // Calcul et arrondi à l'ariary le plus proche.
-    return (int) round(
-        $sousTotal * $pourcentage / 100,
-        0,
-        PHP_ROUND_HALF_UP
-    );
-}
+        return max($remiseFidelite, $remiseLongueDuree);
+    }
 
 public function calculerTaxeSejour(
     int $adultes,
@@ -354,7 +518,8 @@ public function calculerTaxeSejour(
 // calcul acompte
 public function calculerAcompte(
     int $net,
-    string $dateArrivee
+    string $dateArrivee,
+    ?string $jour = null
 ): int {
 
     if ($net < 0) {
@@ -363,7 +528,7 @@ public function calculerAcompte(
         );
     }
 
-    $aujourdHui = new \DateTimeImmutable('today');
+    $aujourdHui = new \DateTimeImmutable($jour ?? 'today');
     $arrivee = new \DateTimeImmutable($dateArrivee);
 
     $joursRestants = (int) $aujourdHui->diff($arrivee)->format('%r%a');
