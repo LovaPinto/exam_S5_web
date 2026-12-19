@@ -146,5 +146,37 @@ public function calculerTaxeSejour(
 
     return $adultes * $tarifTaxe * $nuitsTaxees;
 }
+// calcul acompte
+public function calculerAcompte(
+    int $net,
+    string $dateArrivee
+): int {
+
+    if ($net < 0) {
+        throw new \InvalidArgumentException(
+            "Le montant net ne peut pas être négatif."
+        );
+    }
+
+    $aujourdHui = new \DateTimeImmutable('today');
+    $arrivee = new \DateTimeImmutable($dateArrivee);
+
+    $joursRestants = (int) $aujourdHui->diff($arrivee)->format('%r%a');
+
+    // Si l'arrivée est dans moins de 7 jours,
+    // le net entier est exigé.
+    if ($joursRestants < 7) {
+        return $net;
+    }
+
+    // Calcul de 30 % du net.
+    $acompte = $net * 0.30;
+
+    // Arrondi au millier d'ariary supérieur.
+    $acompte = (int) (ceil($acompte / 1000) * 1000);
+
+    // L'acompte ne doit jamais dépasser le net.
+    return min($acompte, $net);
+}
 
 }

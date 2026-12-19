@@ -22,7 +22,8 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 | 2 | 14:15 | R9 Remise de fidelite | d1da229 | | | |
 | 2 | 14:30 | R8 Remise de longue durée | | | | |
 | 2 | 14:54 | R10 remise ne se cumule pas | 6dbb4e1 | | | |
-| 2 | 14:54 | R11 Taxe de séjour | 6dbb4e1 | | | |
+| 2 | 15:00 | R11 Taxe de séjour | a3aab47 | | | |
+| 2 | 15:00 | R12 Acompte | a3aab47 | | | |
 
 ## Relectures croisées
 
