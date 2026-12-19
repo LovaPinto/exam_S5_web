@@ -64,6 +64,7 @@ final class ReservationService
         ]);
         return (int) $stmt->fetchColumn() === 0;
     }
+
     //calculer le nombre de nuits entre deux dates
     public static function nombreNuits(string $arrivee, string $depart): int
     {
@@ -74,6 +75,7 @@ final class ReservationService
 
     return $difference->days;
     }
+
     //taxe de reservation
     public function taxe(int $adultes,int $enfants,string $date_arive,string $date_depart): float {
     $taxe_adulte = 5.0;
@@ -105,6 +107,25 @@ final class ReservationService
         return (int) round($totalNuits * $taux);
     }
 
-    
+    //remise ne se cumulent pas
+    public function ne_se_cumulent_pas(int $sousTotal,float $taxe,float $remiseLongueDuree): int {
+    if ($sousTotal < 0 || $taxe < 0 || $remiseLongueDuree < 0) {
+        throw new \InvalidArgumentException("Valeur invalide.");
+    }
+    // Choisir le pourcentage le plus élevé.
+    // En cas d'égalité, la longue durée est prioritaire.
+    if ($remiseLongueDuree >= $taxe) {
+        $pourcentage = $remiseLongueDuree;
+    } else {
+        $pourcentage = $taxe;
+    }
+
+    // Calcul et arrondi à l'ariary le plus proche.
+    return (int) round(
+        $sousTotal * $pourcentage / 100,
+        0,
+        PHP_ROUND_HALF_UP
+    );
+}
 
 }
