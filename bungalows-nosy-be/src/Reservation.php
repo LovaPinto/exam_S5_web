@@ -47,4 +47,19 @@ final class ReservationService
             ],
         ];
     }
+    //disponibiliter de reservation
+    public function disponibilite(int $id_bungalow, string $arrivee, string $depart , string $status = 'CONFIRMEE'): bool
+    {
+        $sql = 'SELECT COUNT(*) FROM reservation WHERE id_bungalow = :id_bungalow AND
+         NOT (depart <= :arrivee OR arrivee >= :depart) AND statut = :status';
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            ':id_bungalow' => $id_bungalow,
+            ':arrivee' => $arrivee,
+            ':depart' => $depart,
+            ':status' => $status,
+        ]);
+        return (int) $stmt->fetchColumn() === 0;
+    }
+
 }

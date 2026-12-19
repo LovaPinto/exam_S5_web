@@ -4,15 +4,15 @@ declare(strict_types=1);
 namespace Bungalows\Controller;
 
 use Bungalows\Base;
-use Bungalows\ReservationService;
+use Bungalows\Reservation;
 
 final class ReservationController
 {
-    private ReservationService $service;
+    private Reservation $service;
 
     public function __construct(private array $saisie, private string $jour)
     {
-        $this->service = new ReservationService(Base::ouvrir());
+        $this->service = new Reservation(Base::ouvrir());
     }
 
     public function devis(): array
