@@ -32,8 +32,8 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 
 | Niveau | Hash relu | Remarque faite à l'autre | Suite donnée (hash) |
 |---|---|---|---|
-| 1 | | | |
-| 2 | | | |
+| 1 | 00a2525 | elle doit bien relire se qui est deja ecrit avant de code car elle refait si est deja fait avec meme signiature de fonction | |
+| 2 | d1da229 | | |
 | 3 | | | |
 
 ## Étiquettes de fin de niveau posées par moi
