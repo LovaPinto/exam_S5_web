@@ -19,8 +19,9 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 |---|---|---|---|---|---|---|
 | 0 | *(exemple)* 18/12 10h50 | 1 | Contrôle de capacité (R3) | `a1b2c3d` | Vanille 2/5 : refus | Oubli de l'arrondi supérieur, corrigé |
 | 1 | 13:18 | (disponibiliter)R2 | fba6665 | | | |
-| 2 | | | | | | |
-| 3 | | | | | | |
+| 2 | 14:15 | R9 Remise de fidelite | d1da229 | | | |
+| 2 | 14:30 | R8 Remise de longue durée | | | | |
+| 2 | 14:30 |  | | | | |
 
 ## Relectures croisées
 

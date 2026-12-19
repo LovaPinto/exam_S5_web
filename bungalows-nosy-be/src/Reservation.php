@@ -85,4 +85,26 @@ final class ReservationService
         ($enfants * $taxe_enfant)
     ) * $nombreNuits;
 }
+
+    public function calculerRemise(int $nombreNuits,int $totalNuits
+    ): int {
+        if ($nombreNuits < 1 || $totalNuits < 0) {
+            throw new \InvalidArgumentException(
+                "Nombre de nuits ou montant invalide."
+            );
+        }
+
+        if ($nombreNuits >= 14) {
+            $taux = 0.15;
+        } elseif ($nombreNuits >= 7) {
+            $taux = 0.10;
+        } else {
+            $taux = 0;
+        }
+
+        return (int) round($totalNuits * $taux);
+    }
+
+    
+
 }
